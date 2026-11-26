@@ -1,0 +1,164 @@
+services:
+  metadata_db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: metadata_db
+      POSTGRES_USER: metadata
+      POSTGRES_PASSWORD: metadata
+    volumes:
+      - metadata_pg:/var/lib/postgresql/data
+      - ./sql/metadata_db.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports: ["5435:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U metadata -d metadata_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  devices_db:
+    image: postgres:16-alpine
+    command:
+      ["postgres", "-c", "wal_level=logical", "-c", "max_replication_slots=10", "-c", "max_wal_senders=10"]
+    environment:
+      POSTGRES_DB: devices_db
+      POSTGRES_USER: devices
+      POSTGRES_PASSWORD: devices
+    volumes:
+      - devices_pg:/var/lib/postgresql/data
+      - ./sql/devices_db.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports: ["5433:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U devices -d devices_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  locations_db:
+    image: postgres:16-alpine
+    command:
+      ["postgres", "-c", "wal_level=logical", "-c", "max_replication_slots=10", "-c", "max_wal_senders=10"]
+    environment:
+      POSTGRES_DB: locations_db
+      POSTGRES_USER: locations
+      POSTGRES_PASSWORD: locations
+    volumes:
+      - locations_pg:/var/lib/postgresql/data
+      - ./sql/locations_db.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports: ["5434:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U locations -d locations_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  trino:
+    image: trinodb/trino:452
+    volumes:
+      - ./trino/config.properties:/etc/trino/config.properties:ro
+      - ./trino/catalog:/etc/trino/catalog:ro
+    ports: ["8080:8080"]
+    depends_on:
+      devices_db: { condition: service_healthy }
+      locations_db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/v1/info/state | grep -q ACTIVE"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  kafka:
+    image: confluentinc/cp-kafka:7.6.1
+    environment:
+      CLUSTER_ID: "MkU3OEVBNTcwNTJENDM2Qk"
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:29092,CONTROLLER://0.0.0.0:29093,PLAINTEXT_HOST://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    ports: ["9092:9092"]
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-broker-api-versions --bootstrap-server localhost:29092 >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  kafka-connect:
+    image: quay.io/debezium/connect:3.0.8.Final
+    environment:
+      BOOTSTRAP_SERVERS: kafka:29092
+      GROUP_ID: 1
+      CONFIG_STORAGE_TOPIC: connect_configs
+      OFFSET_STORAGE_TOPIC: connect_offsets
+      STATUS_STORAGE_TOPIC: connect_statuses
+      CONFIG_STORAGE_REPLICATION_FACTOR: 1
+      OFFSET_STORAGE_REPLICATION_FACTOR: 1
+      STATUS_STORAGE_REPLICATION_FACTOR: 1
+    ports: ["8083:8083"]
+    depends_on:
+      kafka: { condition: service_healthy }
+      devices_db: { condition: service_healthy }
+      locations_db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8083/connectors"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  connector-init:
+    image: curlimages/curl:8.11.1
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        until curl -fsS http://kafka-connect:8083/connectors >/dev/null; do sleep 2; done
+        curl -fsS -X POST -H 'Content-Type: application/json' --data '{"name":"devices-connector","config":{"connector.class":"io.debezium.connector.postgresql.PostgresConnector","database.hostname":"devices_db","database.port":"5432","database.user":"devices","database.password":"devices","database.dbname":"devices_db","topic.prefix":"devices","table.include.list":"public.devices","plugin.name":"pgoutput","publication.name":"devices_publication","slot.name":"devices_slot","snapshot.mode":"initial","tombstones.on.delete":"false","decimal.handling.mode":"double"}}' http://kafka-connect:8083/connectors || true
+        curl -fsS -X POST -H 'Content-Type: application/json' --data '{"name":"locations-connector","config":{"connector.class":"io.debezium.connector.postgresql.PostgresConnector","database.hostname":"locations_db","database.port":"5432","database.user":"locations","database.password":"locations","database.dbname":"locations_db","topic.prefix":"locations","table.include.list":"public.buildings,public.rooms,public.locations","plugin.name":"pgoutput","publication.name":"locations_publication","slot.name":"locations_slot","snapshot.mode":"initial","tombstones.on.delete":"false"}}' http://kafka-connect:8083/connectors || true
+        exit 0
+    depends_on:
+      kafka-connect: { condition: service_healthy }
+    restart: "no"
+
+  streams:
+    build: ./streams
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+    depends_on:
+      kafka: { condition: service_healthy }
+      connector-init: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    environment:
+      PORT: 3000
+      TRINO_URL: http://trino:8080
+      METADATA_DATABASE_URL: postgresql://metadata:metadata@metadata_db:5432/metadata_db
+      DEVICES_DATABASE_URL: postgresql://devices:devices@devices_db:5432/devices_db
+      KAFKA_BROKER: kafka:29092
+    ports: ["3000:3000"]
+    depends_on:
+      trino: { condition: service_healthy }
+      metadata_db: { condition: service_healthy }
+      devices_db: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+      streams: { condition: service_started }
+    restart: unless-stopped
+
+  client:
+    build: ./client
+    environment:
+      PUBLIC_API_URL: http://localhost:3000
+    ports: ["4321:4321"]
+    depends_on:
+      backend: { condition: service_started }
+
+volumes:
+  metadata_pg:
+  devices_pg:
+  locations_pg:

@@ -1,0 +1,38 @@
+---
+import SourcesPanel from '../components/SourcesPanel';
+import DevicesTable from '../components/DevicesTable';
+import DeviceEditor from '../components/DeviceEditor';
+import EventsJournal from '../components/EventsJournal';
+import ConnectionStatus from '../components/ConnectionStatus';
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Federated IoT Metadata</title>
+  </head>
+  <body>
+    <header><div><h1>Federated IoT Metadata</h1><p>Trino · Debezium · Kafka Streams</p></div><ConnectionStatus client:load /></header>
+    <main>
+      <div class="top"><SourcesPanel client:load /><DeviceEditor client:load /></div>
+      <DevicesTable client:load />
+      <EventsJournal client:load />
+    </main>
+  </body>
+</html>
+<style is:global>
+  :root {font-family:Inter,system-ui,sans-serif;color:#172033;background:#f4f7fb}
+  *{box-sizing:border-box} body{margin:0} header{display:flex;justify-content:space-between;align-items:center;padding:20px 4vw;background:#10243e;color:white}
+  header h1,header p{margin:0} header p{opacity:.7;margin-top:4px}
+  main{max-width:1280px;margin:auto;padding:24px} section{background:white;border:1px solid #dde4ed;border-radius:10px;padding:16px;margin-bottom:16px}
+  .top{display:grid;grid-template-columns:1fr 2fr;gap:16px} .top section{margin:0}
+  article{border:1px solid #e6ebf2;border-radius:7px;padding:10px;margin-top:8px}
+  form{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:10px;align:end} label{display:grid;gap:6px;font-weight:600}
+  input,select,button{font:inherit;padding:9px;border:1px solid #bbc7d6;border-radius:6px} button{background:#1769aa;color:white;font-weight:700}
+  .table-wrap{overflow:auto} table{width:100%;border-collapse:collapse} th,td{text-align:left;padding:11px;border-bottom:1px solid #edf1f5}
+  th{color:#66758a;font-size:12px;text-transform:uppercase} .stale{color:#a65d00;font-size:12px;margin-left:8px}
+  ol{max-height:320px;overflow:auto;padding-left:24px} li{padding:8px;border-bottom:1px solid #edf1f5}
+  .status{display:flex;align-items:center;gap:8px;margin:0}.status small{display:block;opacity:.7}.dot{width:10px;height:10px;border-radius:50%}.dot.ok{background:#45c77a}.dot.bad{background:#e56868}
+  @media(max-width:800px){.top{grid-template-columns:1fr}form{grid-template-columns:1fr}.table-wrap{font-size:13px}}
+</style>

@@ -1,0 +1,14 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "type":"object",
+  "required":["eventId","source","entity","operation","entityId","timestamp","data"],
+  "properties":{
+    "eventId":{"type":"string","format":"uuid"},
+    "source":{"type":"string"},
+    "entity":{"type":"string"},
+    "operation":{"enum":["CREATE","UPDATE","DELETE","READ"]},
+    "entityId":{"type":"string"},
+    "timestamp":{"type":"string","format":"date-time"},
+    "data":{"type":"object"}
+  }
+}
