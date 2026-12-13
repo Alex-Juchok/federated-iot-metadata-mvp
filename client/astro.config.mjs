@@ -1,3 +1,10 @@
 import { defineConfig } from 'astro/config';
 import react from '@astrojs/react';
-export default defineConfig({integrations:[react()],server:{host:'0.0.0.0',port:4321}});
+import node from '@astrojs/node';
+
+export default defineConfig({
+  output: 'server',
+  adapter: node({ mode: 'standalone' }),
+  integrations: [react()],
+  server: { host: '0.0.0.0', port: 4321 },
+});

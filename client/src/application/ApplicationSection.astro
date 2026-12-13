@@ -1,0 +1,94 @@
+---
+import SourcesPanel from '../components/SourcesPanel';
+import DevicesTable from '../components/DevicesTable';
+import DeviceEditor from '../components/DeviceEditor';
+import EventsJournal from '../components/EventsJournal';
+import ConnectionStatus from '../components/ConnectionStatus';
+import DynamicDeviceCard from '../components/DynamicDeviceCard';
+import StaticText from '../components/StaticText.astro';
+import { resolveSectionComponent } from './componentRegistry';
+import type { ApplicationSection as Section } from './manifest';
+
+const { section } = Astro.props as { section: Section };
+const entry = resolveSectionComponent(section);
+const manifestId = section.manifestRef;
+const wrapperClass = typeof section.config.className === 'string'
+  ? section.config.className
+  : undefined;
+const isIsland = section.renderMode === 'island';
+const isStatic = section.renderMode === 'static' || section.renderMode === 'server';
+const staticText = typeof section.config.text === 'string' ? section.config.text : '';
+const staticVariant = section.config.variant === 'title' ? 'title' : 'body';
+---
+
+{!entry ? (
+  <div id={section.id} class="manifest-error" role="alert">
+    Unsupported component configuration: {section.component} ({section.renderer}/{section.renderMode})
+  </div>
+) : section.component === 'StaticText' && section.renderer === 'astro' && isStatic ? (
+  <div id={section.id} class={wrapperClass}><StaticText text={staticText} variant={staticVariant} /></div>
+) : isIsland && section.hydrate === 'load' && section.component === 'SourcesPanel' && section.renderer === 'react' ? (
+  <div id={section.id} class={wrapperClass}><SourcesPanel manifestId={manifestId} client:load /></div>
+) : isIsland && section.hydrate === 'idle' && section.component === 'SourcesPanel' && section.renderer === 'react' ? (
+  <div id={section.id} class={wrapperClass}><SourcesPanel manifestId={manifestId} client:idle /></div>
+) : isIsland && section.hydrate === 'visible' && section.component === 'SourcesPanel' && section.renderer === 'react' ? (
+  <div id={section.id} class={wrapperClass}><SourcesPanel manifestId={manifestId} client:visible /></div>
+) : isIsland && section.hydrate === 'media' && section.component === 'SourcesPanel' && section.renderer === 'react' && section.hydrateMedia ? (
+  <div id={section.id} class={wrapperClass}><SourcesPanel manifestId={manifestId} client:media={section.hydrateMedia} /></div>
+) : isIsland && section.hydrate === 'load' && section.component === 'DevicesTable' && section.renderer === 'react' ? (
+  <div id={section.id} class={wrapperClass}><DevicesTable manifestId={manifestId} client:load /></div>
+) : isIsland && section.hydrate === 'idle' && section.component === 'DevicesTable' && section.renderer === 'react' ? (
+  <div id={section.id} class={wrapperClass}><DevicesTable manifestId={manifestId} client:idle /></div>
+) : isIsland && section.hydrate === 'visible' && section.component === 'DevicesTable' && section.renderer === 'react' ? (
+  <div id={section.id} class={wrapperClass}><DevicesTable manifestId={manifestId} client:visible /></div>
+) : isIsland && section.hydrate === 'media' && section.component === 'DevicesTable' && section.renderer === 'react' && section.hydrateMedia ? (
+  <div id={section.id} class={wrapperClass}><DevicesTable manifestId={manifestId} client:media={section.hydrateMedia} /></div>
+) : isIsland && section.hydrate === 'load' && section.component === 'DeviceEditor' && section.renderer === 'react' ? (
+  <div id={section.id} class={wrapperClass}><DeviceEditor manifestId={manifestId} client:load /></div>
+) : isIsland && section.hydrate === 'idle' && section.component === 'DeviceEditor' && section.renderer === 'react' ? (
+  <div id={section.id} class={wrapperClass}><DeviceEditor manifestId={manifestId} client:idle /></div>
+) : isIsland && section.hydrate === 'visible' && section.component === 'DeviceEditor' && section.renderer === 'react' ? (
+  <div id={section.id} class={wrapperClass}><DeviceEditor manifestId={manifestId} client:visible /></div>
+) : isIsland && section.hydrate === 'media' && section.component === 'DeviceEditor' && section.renderer === 'react' && section.hydrateMedia ? (
+  <div id={section.id} class={wrapperClass}><DeviceEditor manifestId={manifestId} client:media={section.hydrateMedia} /></div>
+) : isIsland && section.hydrate === 'load' && section.component === 'DynamicDeviceCard' && section.renderer === 'react' ? (
+  <div id={section.id} class={wrapperClass}><DynamicDeviceCard manifestId={manifestId} client:load /></div>
+) : isIsland && section.hydrate === 'idle' && section.component === 'DynamicDeviceCard' && section.renderer === 'react' ? (
+  <div id={section.id} class={wrapperClass}><DynamicDeviceCard manifestId={manifestId} client:idle /></div>
+) : isIsland && section.hydrate === 'visible' && section.component === 'DynamicDeviceCard' && section.renderer === 'react' ? (
+  <div id={section.id} class={wrapperClass}><DynamicDeviceCard manifestId={manifestId} client:visible /></div>
+) : isIsland && section.hydrate === 'media' && section.component === 'DynamicDeviceCard' && section.renderer === 'react' && section.hydrateMedia ? (
+  <div id={section.id} class={wrapperClass}><DynamicDeviceCard manifestId={manifestId} client:media={section.hydrateMedia} /></div>
+) : isIsland && section.hydrate === 'load' && section.component === 'EventsJournal' && section.renderer === 'react' ? (
+  <div id={section.id} class={wrapperClass}><EventsJournal manifestId={manifestId} client:load /></div>
+) : isIsland && section.hydrate === 'idle' && section.component === 'EventsJournal' && section.renderer === 'react' ? (
+  <div id={section.id} class={wrapperClass}><EventsJournal manifestId={manifestId} client:idle /></div>
+) : isIsland && section.hydrate === 'visible' && section.component === 'EventsJournal' && section.renderer === 'react' ? (
+  <div id={section.id} class={wrapperClass}><EventsJournal manifestId={manifestId} client:visible /></div>
+) : isIsland && section.hydrate === 'media' && section.component === 'EventsJournal' && section.renderer === 'react' && section.hydrateMedia ? (
+  <div id={section.id} class={wrapperClass}><EventsJournal manifestId={manifestId} client:media={section.hydrateMedia} /></div>
+) : isIsland && section.hydrate === 'load' && section.component === 'ConnectionStatus' && section.renderer === 'react' ? (
+  <div id={section.id} class={wrapperClass}><ConnectionStatus manifestId={manifestId} client:load /></div>
+) : isIsland && section.hydrate === 'idle' && section.component === 'ConnectionStatus' && section.renderer === 'react' ? (
+  <div id={section.id} class={wrapperClass}><ConnectionStatus manifestId={manifestId} client:idle /></div>
+) : isIsland && section.hydrate === 'visible' && section.component === 'ConnectionStatus' && section.renderer === 'react' ? (
+  <div id={section.id} class={wrapperClass}><ConnectionStatus manifestId={manifestId} client:visible /></div>
+) : isIsland && section.hydrate === 'media' && section.component === 'ConnectionStatus' && section.renderer === 'react' && section.hydrateMedia ? (
+  <div id={section.id} class={wrapperClass}><ConnectionStatus manifestId={manifestId} client:media={section.hydrateMedia} /></div>
+) : isStatic && section.component === 'SourcesPanel' && section.renderer === 'react' ? (
+  <div id={section.id} class={wrapperClass}><SourcesPanel manifestId={manifestId} /></div>
+) : isStatic && section.component === 'DevicesTable' && section.renderer === 'react' ? (
+  <div id={section.id} class={wrapperClass}><DevicesTable manifestId={manifestId} /></div>
+) : isStatic && section.component === 'DeviceEditor' && section.renderer === 'react' ? (
+  <div id={section.id} class={wrapperClass}><DeviceEditor manifestId={manifestId} /></div>
+) : isStatic && section.component === 'DynamicDeviceCard' && section.renderer === 'react' ? (
+  <div id={section.id} class={wrapperClass}><DynamicDeviceCard manifestId={manifestId} /></div>
+) : isStatic && section.component === 'EventsJournal' && section.renderer === 'react' ? (
+  <div id={section.id} class={wrapperClass}><EventsJournal manifestId={manifestId} /></div>
+) : isStatic && section.component === 'ConnectionStatus' && section.renderer === 'react' ? (
+  <div id={section.id} class={wrapperClass}><ConnectionStatus manifestId={manifestId} /></div>
+) : (
+  <div id={section.id} class="manifest-error" role="alert">
+    Invalid rendering or hydration configuration for {section.component}
+  </div>
+)}

@@ -1,9 +1,9 @@
 import type { Spec } from '@json-render/core';
-import type { ApplicationManifest } from './manifest';
+import type { WidgetManifest } from './widgetManifest';
 
-type ManifestNode = ApplicationManifest['ui'];
+type ManifestNode = WidgetManifest['ui'];
 
-export function validateManifestNode(node: ManifestNode, manifest: ApplicationManifest): void {
+export function validateManifestNode(node: ManifestNode, manifest: WidgetManifest): void {
   const propertyNames = new Set(manifest.properties.map(property => property.name));
   if (node.property && !propertyNames.has(node.property)) {
     throw new Error(`Unknown data property: ${node.property}`);
@@ -15,7 +15,7 @@ export function validateManifestNode(node: ManifestNode, manifest: ApplicationMa
 }
 
 export function adaptManifest(
-  manifest: ApplicationManifest,
+  manifest: WidgetManifest,
   deviceId: string,
 ): Spec {
   validateManifestNode(manifest.ui, manifest);

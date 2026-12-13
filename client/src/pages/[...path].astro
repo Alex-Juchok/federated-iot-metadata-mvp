@@ -1,0 +1,64 @@
+---
+import { env } from 'node:process';
+import ApplicationLayout from '../application/ApplicationLayout.astro';
+import {
+  ApplicationManifestSchema,
+  type ApplicationManifest,
+  type ApplicationPage,
+} from '../application/manifest';
+import { resolveSectionComponent } from '../application/componentRegistry';
+
+export const prerender = false;
+
+const apiBase = env.API_URL ?? import.meta.env.PUBLIC_API_URL ?? 'http://localhost:3000';
+let manifest: ApplicationManifest | undefined;
+let page: ApplicationPage | undefined;
+let loadError = '';
+
+try {
+  const response = await fetch(`${apiBase}/api/metadata/applications/iot-metadata/manifest`);
+  if (!response.ok) throw new Error(`Application manifest request failed: ${response.status}`);
+  const payload: unknown = await response.json();
+  const parsed = ApplicationManifestSchema.safeParse(
+    payload && typeof payload === 'object' && 'manifest' in payload
+      ? payload.manifest
+      : payload,
+  );
+  if (!parsed.success) {
+    throw new Error(`Invalid application manifest: ${parsed.error.issues.map(issue => issue.message).join(', ')}`);
+  }
+  manifest = parsed.data;
+  const requestedPath = Astro.url.pathname.replace(/\/+$/, '') || '/';
+  page = manifest.pages.find(candidate => candidate.path === requestedPath);
+  if (!page) Astro.response.status = 404;
+} catch (error) {
+  loadError = error instanceof Error ? error.message : 'Application manifest unavailable';
+  Astro.response.status = 503;
+}
+
+if (page) {
+  for (const section of page.sections) {
+    if (!resolveSectionComponent(section)) {
+      console.error(`Unregistered application component: ${section.component} (${section.renderer})`);
+    }
+  }
+}
+---
+
+{manifest && page ? (
+  <ApplicationLayout manifest={manifest} page={page} />
+) : (
+  <html lang="en">
+    <head>
+      <meta charset="UTF-8" />
+      <meta name="viewport" content="width=device-width" />
+      <title>{Astro.response.status === 404 ? 'Page not found' : 'Application unavailable'}</title>
+    </head>
+    <body>
+      <main>
+        <h1>{Astro.response.status === 404 ? 'Page not found' : 'Application unavailable'}</h1>
+        <p role="alert">{loadError || 'No page is registered for this route.'}</p>
+      </main>
+    </body>
+  </html>
+)}

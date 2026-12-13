@@ -17,6 +17,8 @@
 - **Kafka Streams** — нормализация с deduplication и JSON Schema.
 - **NestJS** — REST, federation, Kafka consumer и Socket.IO.
 - **Astro** — пять независимых React Islands и Dexie/IndexedDB.
+- **Application Manifest** — текущие Layout, навигация, маршрут и секции хранятся отдельно от Widget Manifests; Astro получает активную версию на каждый SSR-запрос.
+- **Astro Islands** — секции подключаются через build-time component registry; для React Islands применяются `client:load`, `client:idle`, `client:visible` или `client:media`.
 
 ## Запуск одной командой
 
@@ -31,7 +33,7 @@ docker compose ps
 docker compose logs -f connector-init streams backend
 ```
 
-Клиент: http://localhost:4321  
+Клиент (Astro SSR на Node): http://localhost:4321
 API: http://localhost:3000/api  
 Trino UI: http://localhost:8080  
 Kafka Connect: http://localhost:8083
@@ -41,6 +43,8 @@ Kafka Connect: http://localhost:8083
 - `GET /api/metadata/sources`
 - `GET /api/metadata/devices`
 - `GET /api/metadata/devices/:id`
+- `GET /api/metadata/applications/:id/manifest` — активная версия Application Manifest.
+- `GET /api/metadata/ui/:id` — отдельный Widget Manifest для json-render.
 - `GET /api/events`
 - `PATCH /api/demo/devices/:id` с телом `{"temperature":23.5,"status":"online"}`
 

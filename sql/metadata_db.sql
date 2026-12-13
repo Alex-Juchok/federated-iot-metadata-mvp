@@ -32,6 +32,21 @@ CREATE TABLE IF NOT EXISTS ui_manifests (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS applications (
+  id VARCHAR(64) PRIMARY KEY,
+  name VARCHAR(128) NOT NULL,
+  active_version VARCHAR(32) NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS application_manifests (
+  application_id VARCHAR(64) NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
+  version VARCHAR(32) NOT NULL,
+  manifest JSONB NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (application_id, version)
+);
+
 INSERT INTO metadata_sources (id, source_name, source_type, connection_settings, status, entity_count)
 VALUES
  ('devices_db','Devices','PostgreSQL','{"catalog":"devices","schema":"public","table":"devices"}','online',1),
@@ -88,6 +103,128 @@ VALUES (
   }'::jsonb
 )
 ON CONFLICT (id) DO UPDATE SET title=EXCLUDED.title, manifest=EXCLUDED.manifest, updated_at=NOW();
+
+INSERT INTO applications (id, name, active_version)
+VALUES ('iot-metadata', 'Federated IoT Metadata', '1.0.0')
+ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, active_version=EXCLUDED.active_version, updated_at=NOW();
+
+INSERT INTO application_manifests (application_id, version, manifest)
+VALUES (
+  'iot-metadata',
+  '1.0.0',
+  '{
+    "application": {
+      "id": "iot-metadata",
+      "name": "Federated IoT Metadata",
+      "version": "1.0.0",
+      "title": "Federated IoT Metadata"
+    },
+    "settings": {
+      "theme": "light",
+      "language": "en"
+    },
+    "layouts": [
+      {
+        "id": "default",
+        "header": {
+          "title": "Federated IoT Metadata",
+          "subtitle": "Trino | Debezium | Kafka Streams"
+        },
+        "sidebar": {
+          "enabled": false
+        },
+        "footer": {},
+        "main": {
+          "className": "application-main"
+        }
+      }
+    ],
+    "navigation": [
+      {"label": "Sources", "path": "#sources", "order": 1},
+      {"label": "Devices", "path": "#devices", "order": 2},
+      {"label": "Events", "path": "#events", "order": 3}
+    ],
+    "pages": [
+      {
+        "id": "dashboard",
+        "title": "Dashboard",
+        "path": "/",
+        "layout": "default",
+        "sections": [
+          {
+            "id": "connection-status",
+            "component": "ConnectionStatus",
+            "renderer": "react",
+            "renderMode": "island",
+            "hydrate": "load",
+            "manifestRef": "connection-status-widget",
+            "region": "header",
+            "order": 1,
+            "config": {}
+          },
+          {
+            "id": "sources",
+            "component": "SourcesPanel",
+            "renderer": "react",
+            "renderMode": "island",
+            "hydrate": "visible",
+            "manifestRef": "sources-widget",
+            "region": "main",
+            "group": "top",
+            "order": 10,
+            "config": {}
+          },
+          {
+            "id": "device-editor",
+            "component": "DeviceEditor",
+            "renderer": "react",
+            "renderMode": "island",
+            "hydrate": "idle",
+            "manifestRef": "device-editor-widget",
+            "region": "main",
+            "group": "top",
+            "order": 20,
+            "config": {}
+          },
+          {
+            "id": "temperature-card",
+            "component": "DynamicDeviceCard",
+            "renderer": "react",
+            "renderMode": "island",
+            "hydrate": "load",
+            "manifestRef": "temperature-card",
+            "region": "main",
+            "order": 30,
+            "config": {}
+          },
+          {
+            "id": "devices",
+            "component": "DevicesTable",
+            "renderer": "react",
+            "renderMode": "island",
+            "hydrate": "visible",
+            "manifestRef": "devices-table-widget",
+            "region": "main",
+            "order": 40,
+            "config": {}
+          },
+          {
+            "id": "events",
+            "component": "EventsJournal",
+            "renderer": "react",
+            "renderMode": "island",
+            "hydrate": "idle",
+            "manifestRef": "events-widget",
+            "region": "main",
+            "order": 50,
+            "config": {}
+          }
+        ]
+      }
+    ]
+  }'::jsonb
+)
+ON CONFLICT (application_id, version) DO UPDATE SET manifest=EXCLUDED.manifest;
 
 INSERT INTO ui_manifests (id, title, manifest)
 VALUES

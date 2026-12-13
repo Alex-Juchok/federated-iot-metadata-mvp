@@ -22,7 +22,22 @@ const ActionSchema = z.object({
   title: z.string().min(1),
 });
 
-const NodeSchema: z.ZodType = z.lazy(() => z.object({
+type WidgetNode = {
+  component: 'Container' | 'Row' | 'Column' | 'Text' | 'Value' | 'Status' | 'Button' |
+    'DeviceCard' | 'Chart' | 'Table' | 'SourceList' | 'DeviceEditorForm' | 'EventsJournal' |
+    'ConnectionStatus';
+  variant?: string;
+  property?: string;
+  value?: string | number | boolean;
+  unit?: string;
+  title?: string;
+  label?: string;
+  action?: string;
+  columns?: Array<{ key: string; title: string; unit?: string }>;
+  children?: WidgetNode[];
+};
+
+const NodeSchema: z.ZodType<WidgetNode> = z.lazy(() => z.object({
   component: z.enum([
     'Container',
     'Row',
@@ -64,7 +79,7 @@ const NodeSchema: z.ZodType = z.lazy(() => z.object({
   }
 }));
 
-export const ApplicationManifestSchema = z.object({
+export const WidgetManifestSchema = z.object({
   entityType: z.object({
     id: z.number(),
     name: z.string(),
@@ -75,4 +90,4 @@ export const ApplicationManifestSchema = z.object({
   ui: NodeSchema,
 }).strict();
 
-export type ApplicationManifest = z.infer<typeof ApplicationManifestSchema>;
+export type WidgetManifest = z.infer<typeof WidgetManifestSchema>;

@@ -1,6 +1,7 @@
-import { Injectable, OnModuleDestroy } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, OnModuleDestroy } from '@nestjs/common';
 import { Client as PgClient } from 'pg';
 import Ajv from 'ajv';
+import { applicationManifestSchema } from './application-manifest.schema';
 
 @Injectable()
 export class MetadataService implements OnModuleDestroy {
@@ -99,5 +100,108 @@ export class MetadataService implements OnModuleDestroy {
     );
     if (!result.rows[0]) throw new Error('UI manifest not found');
     return result.rows[0];
+  }
+
+  async applicationManifest(id: string) {
+    const result = await this.pg.query(`
+      SELECT a.id, a.name, a.active_version AS version, m.manifest
+      FROM applications a
+      JOIN application_manifests m
+        ON m.application_id = a.id AND m.version = a.active_version
+      WHERE a.id = $1
+    `, [id]);
+    const row = result.rows[0];
+    if (!row) throw new NotFoundException('Application manifest not found');
+
+    const validate = this.ajv.compile(applicationManifestSchema);
+    if (!validate(row.manifest)) {
+      throw new BadRequestException({
+        message: 'Stored application manifest is invalid',
+        errors: validate.errors,
+      });
+    }
+
+    const manifest = row.manifest as {
+      application: { id: string; version: string };
+      layouts: Array<{ id: string }>;
+      pages: Array<{
+        id: string;
+        path: string;
+        layout: string;
+        sections: Array<{
+          id: string;
+          component: string;
+          renderer: string;
+          renderMode: string;
+          manifestRef?: string;
+        }>;
+      }>;
+    };
+    if (manifest.application.id !== row.id || manifest.application.version !== row.version) {
+      throw new BadRequestException('Application manifest identity or version does not match its active record');
+    }
+    const layoutIds = new Set(manifest.layouts.map(layout => layout.id));
+    if (layoutIds.size !== manifest.layouts.length) {
+      throw new BadRequestException('Application manifest contains duplicate layout ids');
+    }
+    const referencedWidgets = new Set<string>();
+    const pagePaths = new Set<string>();
+    const registrations: Record<string, { renderer: string; renderModes: string[]; requiresWidget: boolean }> = {
+      StaticText: { renderer: 'astro', renderModes: ['static', 'server'], requiresWidget: false },
+      SourcesPanel: { renderer: 'react', renderModes: ['island'], requiresWidget: true },
+      DevicesTable: { renderer: 'react', renderModes: ['island'], requiresWidget: true },
+      DeviceEditor: { renderer: 'react', renderModes: ['island'], requiresWidget: true },
+      DynamicDeviceCard: { renderer: 'react', renderModes: ['island'], requiresWidget: true },
+      EventsJournal: { renderer: 'react', renderModes: ['island'], requiresWidget: true },
+      ConnectionStatus: { renderer: 'react', renderModes: ['island'], requiresWidget: true },
+    };
+
+    for (const page of manifest.pages) {
+      if (pagePaths.has(page.path)) {
+        throw new BadRequestException(`Duplicate application route: ${page.path}`);
+      }
+      pagePaths.add(page.path);
+      if (!layoutIds.has(page.layout)) {
+        throw new BadRequestException(`Page references unknown layout: ${page.layout}`);
+      }
+      const sectionIds = new Set<string>();
+      for (const section of page.sections) {
+        if (sectionIds.has(section.id)) {
+          throw new BadRequestException(`Page ${page.id} contains duplicate section id: ${section.id}`);
+        }
+        sectionIds.add(section.id);
+        const registration = registrations[section.component];
+        if (!registration ||
+            registration.renderer !== section.renderer ||
+            !registration.renderModes.includes(section.renderMode)) {
+          throw new BadRequestException(
+            `Unsupported component registration: ${section.component} (${section.renderer}/${section.renderMode})`,
+          );
+        }
+        if (registration.requiresWidget && !section.manifestRef) {
+          throw new BadRequestException(`Component ${section.component} requires a widget manifest reference`);
+        }
+        if (section.manifestRef) referencedWidgets.add(section.manifestRef);
+      }
+    }
+
+    if (referencedWidgets.size) {
+      const widgetRows = await this.pg.query(
+        'SELECT id FROM ui_manifests WHERE id = ANY($1::varchar[])',
+        [[...referencedWidgets]],
+      );
+      const existing = new Set(widgetRows.rows.map(widget => widget.id));
+      const missing = [...referencedWidgets].filter(widgetId => !existing.has(widgetId));
+      if (missing.length) {
+        throw new BadRequestException(`Unknown widget manifest references: ${missing.join(', ')}`);
+      }
+    }
+
+    return {
+      id: row.id,
+      name: row.name,
+      version: row.version,
+      manifest,
+    };
   }
 }

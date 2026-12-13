@@ -4,8 +4,8 @@ import { iotCatalog } from './catalog';
 
 const api = (import.meta.env.PUBLIC_API_URL as string | undefined) ?? 'http://localhost:3000';
 
-async function executeAction(action: string, params: Record<string, unknown>) {
-  const deviceId = typeof params.deviceId === 'string' ? params.deviceId : '';
+async function executeAction(action: string, params?: { deviceId: string }) {
+  const deviceId = params?.deviceId ?? '';
   if (!deviceId) throw new Error('Device id is required');
   const response = await fetch(`${api}/api/demo/devices/${encodeURIComponent(deviceId)}/actions`, {
     method: 'POST',
@@ -266,6 +266,7 @@ export const iotRegistry = defineRegistry(iotCatalog, {
     enable_device: params => executeAction('enable_device', params),
     disable_device: params => executeAction('disable_device', params),
     save_device: async params => {
+      if (!params) throw new Error('Save parameters are required');
       const deviceId = typeof params.deviceId === 'string' ? params.deviceId : '';
       if (!deviceId) throw new Error('Device id is required');
       const response = await fetch(`${api}/api/demo/devices/${encodeURIComponent(deviceId)}`, {
@@ -280,3 +281,5 @@ export const iotRegistry = defineRegistry(iotCatalog, {
     },
   },
 });
+
+export const iotActionHandlers = iotRegistry.handlers(() => undefined, () => ({}));

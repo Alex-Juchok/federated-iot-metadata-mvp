@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { JSONUIProvider, Renderer, createStateStore, type Spec } from '@json-render/react';
 import { adaptManifest } from '../json-render/manifestAdapter';
-import { ApplicationManifestSchema, type ApplicationManifest } from '../json-render/manifest';
-import { iotRegistry } from '../json-render/registry';
+import { WidgetManifestSchema, type WidgetManifest } from '../json-render/widgetManifest';
+import { iotActionHandlers, iotRegistry } from '../json-render/registry';
 import { iotDataRuntime } from '../json-render/dataRuntime';
 
-export default function DynamicDeviceCard() {
-  const [manifest, setManifest] = useState<ApplicationManifest | null>(null);
+export default function DynamicDeviceCard({ manifestId = 'temperature-card' }: { manifestId?: string }) {
+  const [manifest, setManifest] = useState<WidgetManifest | null>(null);
   const [deviceId, setDeviceId] = useState('');
   const [error, setError] = useState('');
   const [spec, setSpec] = useState<Spec | null>(null);
@@ -26,13 +26,13 @@ export default function DynamicDeviceCard() {
   useEffect(() => {
     if (!deviceId) return;
     const api = (import.meta.env.PUBLIC_API_URL as string | undefined) ?? 'http://localhost:3000';
-    fetch(`${api}/api/metadata/ui/temperature-card`)
+    fetch(`${api}/api/metadata/ui/${encodeURIComponent(manifestId)}`)
       .then(response => {
         if (!response.ok) throw new Error(`Manifest failed: ${response.status}`);
         return response.json();
       })
       .then(async body => {
-        const parsed = ApplicationManifestSchema.safeParse(body.manifest);
+        const parsed = WidgetManifestSchema.safeParse(body.manifest);
         if (!parsed.success) {
           throw new Error(`Invalid UI manifest: ${parsed.error.issues.map(issue => issue.message).join(', ')}`);
         }
@@ -45,7 +45,7 @@ export default function DynamicDeviceCard() {
         setSpec(null);
         setError(cause instanceof Error ? cause.message : 'UI manifest unavailable');
       });
-  }, [deviceId]);
+  }, [deviceId, manifestId]);
 
   const store = useMemo(() => createStateStore({
     device: { id: deviceId, name: '', temperature: null, status: 'unknown', type: '' },
@@ -87,10 +87,9 @@ export default function DynamicDeviceCard() {
     <section>
       <h2>Dynamic temperature card</h2>
       <JSONUIProvider
-        spec={spec}
         registry={iotRegistry.registry}
         store={store}
-        handlers={iotRegistry.handlers}
+        handlers={iotActionHandlers}
       >
         <Renderer spec={spec} registry={iotRegistry.registry} />
       </JSONUIProvider>

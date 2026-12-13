@@ -30,4 +30,9 @@ export class MetadataController {
       throw new HttpException(error.message, error.message === 'UI manifest not found' ? HttpStatus.NOT_FOUND : HttpStatus.SERVICE_UNAVAILABLE);
     }
   }
+
+  @Get('applications/:id/manifest')
+  applicationManifest(@Param('id') id: string) {
+    return this.metadata.applicationManifest(id);
+  }
 }

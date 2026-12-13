@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { JSONUIProvider, Renderer, createStateStore, type Spec } from '@json-render/react';
 import { adaptManifest } from '../json-render/manifestAdapter';
-import { ApplicationManifestSchema, type ApplicationManifest } from '../json-render/manifest';
-import { iotRegistry } from '../json-render/registry';
+import { WidgetManifestSchema, type WidgetManifest } from '../json-render/widgetManifest';
+import { iotActionHandlers, iotRegistry } from '../json-render/registry';
 import { iotDataRuntime } from '../json-render/dataRuntime';
 import { db } from '../db';
 
@@ -11,7 +11,7 @@ type DynamicWidgetProps = {
 };
 
 export default function DynamicWidget({ manifestId }: DynamicWidgetProps) {
-  const [manifest, setManifest] = useState<ApplicationManifest | null>(null);
+  const [manifest, setManifest] = useState<WidgetManifest | null>(null);
   const [spec, setSpec] = useState<Spec | null>(null);
   const [error, setError] = useState('');
   const store = useMemo(() => createStateStore({
@@ -52,7 +52,7 @@ export default function DynamicWidget({ manifestId }: DynamicWidgetProps) {
         return response.json();
       })
       .then(body => {
-        const parsed = ApplicationManifestSchema.safeParse(body.manifest);
+        const parsed = WidgetManifestSchema.safeParse(body.manifest);
         if (!parsed.success) {
           throw new Error(`Invalid UI manifest: ${parsed.error.issues.map(issue => issue.message).join(', ')}`);
         }
@@ -72,10 +72,9 @@ export default function DynamicWidget({ manifestId }: DynamicWidgetProps) {
 
   return (
     <JSONUIProvider
-      spec={spec}
       registry={iotRegistry.registry}
       store={store}
-      handlers={iotRegistry.handlers}
+      handlers={iotActionHandlers}
     >
       <Renderer spec={spec} registry={iotRegistry.registry} />
     </JSONUIProvider>
