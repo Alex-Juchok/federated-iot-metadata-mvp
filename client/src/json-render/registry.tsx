@@ -1,4 +1,5 @@
-import { defineRegistry } from '@json-render/react';
+import type { FormEvent } from 'react';
+import { defineRegistry, useActions, useStateStore } from '@json-render/react';
 import { iotCatalog } from './catalog';
 
 const api = (import.meta.env.PUBLIC_API_URL as string | undefined) ?? 'http://localhost:3000';
@@ -102,6 +103,160 @@ export const iotRegistry = defineRegistry(iotCatalog, {
         </div>
       );
     },
+    Table: ({ props }) => {
+      const rows = Array.isArray(props.rows)
+        ? props.rows as Array<Record<string, unknown>>
+        : [];
+      return (
+        <div className="table-wrap">
+          {props.stale && <span className="stale">offline · cached data</span>}
+          <table>
+            <thead>
+              <tr>{props.columns.map(column => <th key={column.key}>{column.title}</th>)}</tr>
+            </thead>
+            <tbody>
+              {rows.map((row, index) => (
+                <tr key={String(row.id ?? index)}>
+                  {props.columns.map(column => (
+                    <td key={column.key}>
+                      {String(row[column.key] ?? '—')}
+                      {column.unit && row[column.key] !== undefined ? ` ${column.unit}` : ''}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+    },
+    SourceList: ({ props }) => {
+      const sources = Array.isArray(props.sources)
+        ? props.sources as Array<Record<string, unknown>>
+        : [];
+      return (
+        <div className="iot-source-list">
+          {sources.map((source, index) => (
+            <article key={String(source.id ?? source.name ?? index)}>
+              <strong>{String(source.name ?? 'Unknown source')}</strong>
+              <div>{String(source.type ?? '—')}</div>
+              <div>{String(source.status ?? 'unknown')} · {String(source.entityCount ?? source.entity_count ?? 0)} entities</div>
+            </article>
+          ))}
+        </div>
+      );
+    },
+    DeviceEditorForm: ({ props }) => {
+      const { set, get } = useStateStore();
+      const { execute } = useActions();
+      const devices = Array.isArray(props.devices)
+        ? props.devices as Array<Record<string, unknown>>
+        : [];
+      const editor = (get('/editor') ?? {}) as {
+        id: string;
+        temperature: string;
+        status: string;
+        message: string;
+      };
+      const selected = devices.find(device => String(device.id) === editor.id);
+
+      function selectDevice(id: string) {
+        const device = devices.find(item => String(item.id) === id);
+        set('/editor', {
+          id,
+          temperature: device ? String(device.temperature ?? '') : '',
+          status: device ? String(device.status ?? 'online') : 'online',
+          message: '',
+        });
+      }
+
+      async function save(event: FormEvent) {
+        event.preventDefault();
+        if (!editor.id) return;
+        set('/editor', { ...editor, message: '' });
+        try {
+          await execute({
+            action: 'save_device',
+            params: {
+              deviceId: editor.id,
+              temperature: Number(editor.temperature),
+              status: editor.status,
+            },
+          });
+          set('/editor', { ...editor, message: 'Saved' });
+        } catch {
+          set('/editor', { ...editor, message: 'Save failed: server unavailable' });
+        }
+      }
+
+      return (
+        <form onSubmit={save} className="iot-editor">
+          <label>
+            Device
+            <select value={editor.id} onChange={event => selectDevice(event.target.value)}>
+              <option value="">Select...</option>
+              {devices.map(device => (
+                <option value={String(device.id)} key={String(device.id)}>
+                  {String(device.name)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Temperature
+            <input
+              type="number"
+              step="0.1"
+              value={editor.temperature}
+              disabled={!selected}
+              onChange={event => set('/editor', { ...editor, temperature: event.target.value })}
+            />
+          </label>
+          <label>
+            Status
+            <select
+              value={editor.status}
+              disabled={!selected}
+              onChange={event => set('/editor', { ...editor, status: event.target.value })}
+            >
+              <option>online</option>
+              <option>offline</option>
+              <option>maintenance</option>
+            </select>
+          </label>
+          <button disabled={!editor.id}>Save</button>
+          <div role="status">{editor.message}</div>
+        </form>
+      );
+    },
+    EventsJournal: ({ props }) => {
+      const events = Array.isArray(props.events)
+        ? props.events as Array<Record<string, unknown>>
+        : [];
+      return (
+        <ol className="iot-events">
+          {events.map((event, index) => (
+            <li key={String(event.eventId ?? index)}>
+              <strong>{String(event.operation)}</strong>
+              {' · '}
+              {String(event.source)}/{String(event.entity)}
+              {' · '}<code>{String(event.entityId)}</code>
+              <div>
+                {event.timestamp ? new Date(String(event.timestamp)).toLocaleString() : 'Unknown time'}
+                {' · '}{JSON.stringify(event.data ?? {})}
+              </div>
+            </li>
+          ))}
+        </ol>
+      );
+    },
+    ConnectionStatus: ({ props }) => (
+      <div className="status">
+        <span className={`dot ${props.connected ? 'ok' : 'bad'}`} />
+        {props.connected ? 'Server and Kafka stream connected' : 'Offline'}
+        <small>Last sync: {props.lastSync}</small>
+      </div>
+    ),
   },
   actions: {
     increase_temperature: params => executeAction('increase_temperature', params),
@@ -110,5 +265,18 @@ export const iotRegistry = defineRegistry(iotCatalog, {
     refresh_device: params => executeAction('refresh_device', params),
     enable_device: params => executeAction('enable_device', params),
     disable_device: params => executeAction('disable_device', params),
+    save_device: async params => {
+      const deviceId = typeof params.deviceId === 'string' ? params.deviceId : '';
+      if (!deviceId) throw new Error('Device id is required');
+      const response = await fetch(`${api}/api/demo/devices/${encodeURIComponent(deviceId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          temperature: params.temperature,
+          status: params.status,
+        }),
+      });
+      if (!response.ok) throw new Error(`Save failed: ${response.status}`);
+    },
   },
 });

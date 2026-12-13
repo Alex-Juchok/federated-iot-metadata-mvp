@@ -17,6 +17,7 @@ const ActionSchema = z.object({
     'refresh_device',
     'enable_device',
     'disable_device',
+    'save_device',
   ]),
   title: z.string().min(1),
 });
@@ -32,6 +33,11 @@ const NodeSchema: z.ZodType = z.lazy(() => z.object({
     'Button',
     'DeviceCard',
     'Chart',
+    'Table',
+    'SourceList',
+    'DeviceEditorForm',
+    'EventsJournal',
+    'ConnectionStatus',
   ]),
   variant: z.string().optional(),
   property: z.string().optional(),
@@ -40,6 +46,11 @@ const NodeSchema: z.ZodType = z.lazy(() => z.object({
   title: z.string().optional(),
   label: z.string().optional(),
   action: z.string().optional(),
+  columns: z.array(z.object({
+    key: z.string(),
+    title: z.string(),
+    unit: z.string().optional(),
+  })).optional(),
   children: z.array(NodeSchema).optional(),
 }).superRefine((node, ctx) => {
   if (node.component === 'Button' && (!node.action || !node.label)) {

@@ -70,6 +70,43 @@ export const iotCatalog = defineCatalog(schema, {
       }),
       description: 'Displays temperature history',
     },
+    Table: {
+      props: z.object({
+        rows: z.unknown(),
+        columns: z.array(z.object({
+          key: z.string(),
+          title: z.string(),
+          unit: z.string().optional(),
+        })),
+        stale: z.boolean().optional(),
+      }),
+      description: 'Displays a live devices table',
+    },
+    SourceList: {
+      props: z.object({
+        sources: z.unknown(),
+      }),
+      description: 'Displays metadata sources',
+    },
+    DeviceEditorForm: {
+      props: z.object({
+        devices: z.unknown(),
+      }),
+      description: 'Edits selected device values',
+    },
+    EventsJournal: {
+      props: z.object({
+        events: z.unknown(),
+      }),
+      description: 'Displays normalized metadata events',
+    },
+    ConnectionStatus: {
+      props: z.object({
+        connected: z.boolean(),
+        lastSync: z.string(),
+      }),
+      description: 'Displays realtime connection status',
+    },
   },
   actions: {
     increase_temperature: {
@@ -95,6 +132,14 @@ export const iotCatalog = defineCatalog(schema, {
     disable_device: {
       params: z.object({ deviceId: z.string() }),
       description: 'Set a device to offline',
+    },
+    save_device: {
+      params: z.object({
+        deviceId: z.string(),
+        temperature: z.number(),
+        status: z.enum(['online', 'offline', 'maintenance']),
+      }),
+      description: 'Save temperature and status for a device',
     },
   },
 });

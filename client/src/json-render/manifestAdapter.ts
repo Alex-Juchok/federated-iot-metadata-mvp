@@ -25,6 +25,10 @@ export function adaptManifest(
     type: '/device/type',
     temperature: '/device/temperature',
     status: '/device/status',
+    sources: '/sources',
+    devices: '/devices',
+    events: '/events',
+    editor: '/editor',
   };
 
   const elements: Spec['elements'] = {};
@@ -59,6 +63,23 @@ export function adaptManifest(
       props = { label: node.label, action: node.action };
     } else if (type === 'DeviceCard') {
       props = { title: { $state: '/device/name' }, status: { $state: '/device/status' } };
+    } else if (type === 'Table') {
+      props = {
+        rows: { $state: '/devices' },
+        columns: node.columns ?? [],
+        stale: { $state: '/stale' },
+      };
+    } else if (type === 'SourceList') {
+      props = { sources: { $state: '/sources' } };
+    } else if (type === 'DeviceEditorForm') {
+      props = { devices: { $state: '/devices' } };
+    } else if (type === 'EventsJournal') {
+      props = { events: { $state: '/events' } };
+    } else if (type === 'ConnectionStatus') {
+      props = {
+        connected: { $state: '/connected' },
+        lastSync: { $state: '/lastSync' },
+      };
     }
 
     const element: Spec['elements'][string] = {
@@ -86,6 +107,13 @@ export function adaptManifest(
     state: {
       device: { id: deviceId, name: '', temperature: null, status: 'unknown', type: '' },
       history: [],
+      devices: [],
+      sources: [],
+      events: [],
+      stale: false,
+      connected: false,
+      lastSync: 'never',
+      editor: { id: '', temperature: '', status: 'online', message: '' },
     },
   };
 }

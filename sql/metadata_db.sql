@@ -88,3 +88,98 @@ VALUES (
   }'::jsonb
 )
 ON CONFLICT (id) DO UPDATE SET title=EXCLUDED.title, manifest=EXCLUDED.manifest, updated_at=NOW();
+
+INSERT INTO ui_manifests (id, title, manifest)
+VALUES
+(
+  'sources-widget',
+  'Sources',
+  '{
+    "entityType":{"id":1,"name":"metadata_source","title":"Source"},
+    "properties":[
+      {"id":1,"name":"sources","title":"Sources","type":"string"}
+    ],
+    "actions":[],
+    "ui":{
+      "component":"Container","variant":"plain","children":[
+        {"component":"Text","value":"Sources","variant":"title"},
+        {"component":"SourceList"}
+      ]
+    }
+  }'::jsonb
+),
+(
+  'devices-table-widget',
+  'Devices',
+  '{
+    "entityType":{"id":2,"name":"device","title":"Device"},
+    "properties":[
+      {"id":2,"name":"devices","title":"Devices","type":"string"}
+    ],
+    "actions":[],
+    "ui":{
+      "component":"Container","variant":"plain","children":[
+        {"component":"Text","value":"Devices","variant":"title"},
+        {"component":"Table","columns":[
+          {"key":"name","title":"Name"},
+          {"key":"type","title":"Type"},
+          {"key":"building","title":"Building"},
+          {"key":"room","title":"Room"},
+          {"key":"temperature","title":"Temperature","unit":"°C"},
+          {"key":"status","title":"Status"}
+        ]}
+      ]
+    }
+  }'::jsonb
+),
+(
+  'device-editor-widget',
+  'Device editor',
+  '{
+    "entityType":{"id":2,"name":"device","title":"Device"},
+    "properties":[
+      {"id":2,"name":"devices","title":"Devices","type":"string"}
+    ],
+    "actions":[
+      {"id":112,"name":"save_device","title":"Save"}
+    ],
+    "ui":{
+      "component":"Container","variant":"plain","children":[
+        {"component":"Text","value":"Device editor","variant":"title"},
+        {"component":"DeviceEditorForm"}
+      ]
+    }
+  }'::jsonb
+),
+(
+  'events-widget',
+  'Events journal',
+  '{
+    "entityType":{"id":4,"name":"metadata_event","title":"Event"},
+    "properties":[
+      {"id":4,"name":"events","title":"Events","type":"string"}
+    ],
+    "actions":[],
+    "ui":{
+      "component":"Container","variant":"plain","children":[
+        {"component":"Text","value":"Events journal","variant":"title"},
+        {"component":"EventsJournal"}
+      ]
+    }
+  }'::jsonb
+),
+(
+  'connection-status-widget',
+  'Connection status',
+  '{
+    "entityType":{"id":5,"name":"connection_status","title":"Connection status"},
+    "properties":[],
+    "actions":[],
+    "ui":{
+      "component":"Container","variant":"plain","children":[
+        {"component":"ConnectionStatus"}
+      ]
+    }
+  }'::jsonb
+)
+ON CONFLICT (id) DO UPDATE SET title=EXCLUDED.title, manifest=EXCLUDED.manifest, updated_at=NOW();

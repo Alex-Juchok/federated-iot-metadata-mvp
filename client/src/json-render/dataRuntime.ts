@@ -4,6 +4,9 @@ import { db, type Device, type EventRecord } from '../db';
 export type IotDataSnapshot = {
   devices: Device[];
   events: EventRecord[];
+  sources: Array<Record<string, unknown>>;
+  connected: boolean;
+  lastSync: string;
 };
 
 const api = (import.meta.env.PUBLIC_API_URL as string | undefined) ?? 'http://localhost:3000';
@@ -12,6 +15,9 @@ class IotDataRuntime {
   private socket?: Socket;
   private devices: Device[] = [];
   private events: EventRecord[] = [];
+  private sources: Array<Record<string, unknown>> = [];
+  private connected = false;
+  private lastSync = 'never';
   private listeners = new Set<(snapshot: IotDataSnapshot) => void>();
   private started = false;
 
@@ -29,11 +35,26 @@ class IotDataRuntime {
       this.events = events;
       this.notify();
     });
+    db.meta.get('lastSync').then(meta => {
+      if (meta) {
+        this.lastSync = meta.value;
+        this.notify();
+      }
+    });
 
     await this.refreshDevices();
     await this.refreshEvents();
+    await this.refreshSources();
 
     this.socket = io(api, { transports: ['websocket', 'polling'] });
+    this.socket.on('connect', () => {
+      this.connected = true;
+      this.notify();
+    });
+    this.socket.on('disconnect', () => {
+      this.connected = false;
+      this.notify();
+    });
     this.socket.on('metadata.event', (event: EventRecord) => {
       void this.handleEvent(event);
     });
@@ -41,12 +62,18 @@ class IotDataRuntime {
 
   subscribe(listener: (snapshot: IotDataSnapshot) => void) {
     this.listeners.add(listener);
-    listener({ devices: this.devices, events: this.events });
+    listener(this.getSnapshot());
     return () => this.listeners.delete(listener);
   }
 
   getSnapshot() {
-    return { devices: this.devices, events: this.events };
+    return {
+      devices: this.devices,
+      events: this.events,
+      sources: this.sources,
+      connected: this.connected,
+      lastSync: this.lastSync,
+    };
   }
 
   async refreshDevices() {
@@ -57,6 +84,7 @@ class IotDataRuntime {
       await db.devices.clear();
       await db.devices.bulkPut(devices);
       await db.meta.put({ key: 'lastSync', value: new Date().toISOString() });
+      this.lastSync = new Date().toISOString();
       this.devices = devices;
       window.dispatchEvent(new CustomEvent('devices-updated', { detail: devices }));
       this.notify();
@@ -75,6 +103,23 @@ class IotDataRuntime {
       this.notify();
     } catch {
       // Cached IndexedDB data remains available.
+    }
+  }
+
+  async refreshSources() {
+    try {
+      const response = await fetch(`${api}/api/metadata/sources`);
+      if (!response.ok) throw new Error(`REST sources failed: ${response.status}`);
+      this.sources = await response.json() as Array<Record<string, unknown>>;
+      this.notify();
+    } catch {
+      this.sources = [{
+        name: 'Sources unavailable',
+        type: '—',
+        status: 'offline',
+        entityCount: 0,
+      }];
+      this.notify();
     }
   }
 
@@ -103,7 +148,7 @@ class IotDataRuntime {
   }
 
   private notify() {
-    const snapshot = { devices: this.devices, events: this.events };
+    const snapshot = this.getSnapshot();
     for (const listener of this.listeners) listener(snapshot);
   }
 
