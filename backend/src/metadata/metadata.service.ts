@@ -90,4 +90,14 @@ export class MetadataService implements OnModuleDestroy {
     if (!device) throw new Error('Device not found');
     return device;
   }
+
+  async uiManifest(id: string) {
+    const escaped = id.replace(/'/g, "''");
+    const result = await this.pg.query(
+      'SELECT id, title, manifest FROM ui_manifests WHERE id=$1',
+      [escaped],
+    );
+    if (!result.rows[0]) throw new Error('UI manifest not found');
+    return result.rows[0];
+  }
 }

@@ -25,6 +25,13 @@ CREATE TABLE IF NOT EXISTS schema_versions (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS ui_manifests (
+  id VARCHAR(64) PRIMARY KEY,
+  title VARCHAR(128) NOT NULL,
+  manifest JSONB NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 INSERT INTO metadata_sources (id, source_name, source_type, connection_settings, status, entity_count)
 VALUES
  ('devices_db','Devices','PostgreSQL','{"catalog":"devices","schema":"public","table":"devices"}','online',1),
@@ -42,3 +49,42 @@ VALUES
   '{"type":"object","required":["id","name"]}'
  )
 ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO ui_manifests (id, title, manifest)
+VALUES (
+  'temperature-card',
+  'Temperature device card',
+  '{
+    "entityType": {"id": 3, "name": "ac_control", "title": "Air conditioner"},
+    "properties": [
+      {"id": 101, "name": "name", "title": "Name", "type": "string"},
+      {"id": 102, "name": "temperature", "title": "Temperature", "type": "number", "unit": "°C"},
+      {"id": 103, "name": "status", "title": "Network state", "type": "string"},
+      {"id": 104, "name": "type", "title": "Device type", "type": "string"}
+    ],
+    "actions": [
+      {"id": 109, "name": "increase_temperature", "title": "Increase"},
+      {"id": 110, "name": "decrease_temperature", "title": "Decrease"}
+    ],
+    "ui": {
+      "component": "Container",
+      "variant": "card",
+      "children": [
+        {"component": "Row", "variant": "space-between", "children": [
+          {"component": "Text", "property": "name", "variant": "title"},
+          {"component": "Status", "property": "status"}
+        ]},
+        {"component": "Row", "variant": "space-between", "children": [
+          {"component": "Text", "value": "Temperature"},
+          {"component": "Value", "property": "temperature", "unit": "°C"}
+        ]},
+        {"component": "Chart", "property": "temperature", "title": "Temperature history", "unit": "°C"},
+        {"component": "Row", "children": [
+          {"component": "Button", "action": "decrease_temperature", "label": "−1 °C"},
+          {"component": "Button", "action": "increase_temperature", "label": "+1 °C"}
+        ]}
+      ]
+    }
+  }'::jsonb
+)
+ON CONFLICT (id) DO UPDATE SET title=EXCLUDED.title, manifest=EXCLUDED.manifest, updated_at=NOW();

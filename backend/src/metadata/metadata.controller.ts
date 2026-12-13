@@ -22,4 +22,12 @@ export class MetadataController {
     try { return await this.metadata.device(id); }
     catch (error: any) { throw new HttpException(error.message, error.message === 'Device not found' ? HttpStatus.NOT_FOUND : HttpStatus.SERVICE_UNAVAILABLE); }
   }
+
+  @Get('ui/:id')
+  async uiManifest(@Param('id') id: string) {
+    try { return await this.metadata.uiManifest(id); }
+    catch (error: any) {
+      throw new HttpException(error.message, error.message === 'UI manifest not found' ? HttpStatus.NOT_FOUND : HttpStatus.SERVICE_UNAVAILABLE);
+    }
+  }
 }
