@@ -51,8 +51,89 @@ export const iotCatalog = defineCatalog(schema, {
       props: z.object({
         label: z.string(),
         action: z.string().optional(),
+        type: z.enum(['button', 'submit']).optional(),
+        variant: z.string().optional(),
       }),
       description: 'Triggers a registered IoT action',
+    },
+    TableHead: {
+      props: z.object({}),
+      slots: ['default'],
+      description: 'Semantic table header',
+    },
+    TableBody: {
+      props: z.object({}),
+      slots: ['default'],
+      description: 'Semantic table body',
+    },
+    TableRow: {
+      props: z.object({ variant: z.string().optional() }),
+      slots: ['default'],
+      description: 'Semantic table row',
+    },
+    TableCell: {
+      props: z.object({ header: z.boolean().optional(), variant: z.string().optional() }),
+      slots: ['default'],
+      description: 'Semantic table cell',
+    },
+    Form: {
+      props: z.object({
+        variant: z.string().optional(),
+        errorPath: z.string().optional(),
+      }),
+      slots: ['default'],
+      description: 'Groups native form fields and validation',
+    },
+    Field: {
+      props: z.object({ label: z.string().optional(), variant: z.string().optional() }),
+      slots: ['default'],
+      description: 'Labels a form control',
+    },
+    Input: {
+      props: z.object({
+        value: z.unknown(),
+        label: z.string().optional(),
+        placeholder: z.string().optional(),
+        required: z.boolean().optional(),
+        variant: z.string().optional(),
+      }),
+      description: 'Bound text input',
+    },
+    NumberInput: {
+      props: z.object({
+        value: z.unknown(),
+        label: z.string().optional(),
+        placeholder: z.string().optional(),
+        required: z.boolean().optional(),
+        min: z.number().optional(),
+        max: z.number().optional(),
+        step: z.number().optional(),
+        variant: z.string().optional(),
+      }),
+      description: 'Bound numeric input',
+    },
+    Select: {
+      props: z.object({
+        value: z.unknown(),
+        label: z.string().optional(),
+        placeholder: z.string().optional(),
+        required: z.boolean().optional(),
+        options: z.unknown().optional(),
+        optionsValue: z.string().optional(),
+        optionsLabel: z.string().optional(),
+        populate: z.unknown().optional(),
+        derive: z.unknown().optional(),
+        variant: z.string().optional(),
+      }),
+      description: 'Bound select with manifest-defined options',
+    },
+    Checkbox: {
+      props: z.object({
+        value: z.unknown(),
+        label: z.string().optional(),
+        required: z.boolean().optional(),
+      }),
+      description: 'Bound checkbox',
     },
     DeviceCard: {
       props: z.object({
@@ -72,14 +153,16 @@ export const iotCatalog = defineCatalog(schema, {
     },
     Table: {
       props: z.object({
-        rows: z.unknown(),
+        rows: z.unknown().optional(),
         columns: z.array(z.object({
           key: z.string(),
           title: z.string(),
           unit: z.string().optional(),
-        })),
+        })).optional(),
         stale: z.boolean().optional(),
+        variant: z.string().optional(),
       }),
+      slots: ['default'],
       description: 'Displays a live devices table',
     },
     SourceList: {
@@ -136,10 +219,25 @@ export const iotCatalog = defineCatalog(schema, {
     save_device: {
       params: z.object({
         deviceId: z.string(),
-        temperature: z.number(),
-        status: z.enum(['online', 'offline', 'maintenance']),
+        temperature: z.number().optional(),
+        status: z.enum(['online', 'offline', 'maintenance']).optional(),
+        name: z.string().optional(),
+        type: z.string().optional(),
+        locationId: z.number().optional(),
       }),
       description: 'Save temperature and status for a device',
+    },
+    refresh_sources: {
+      params: z.object({}),
+      description: 'Reload source metadata from the backend API',
+    },
+    refresh_events: {
+      params: z.object({}),
+      description: 'Reload the event journal from the backend API',
+    },
+    cancel_device_edit: {
+      params: z.object({}),
+      description: 'Restore the original selected device values',
     },
   },
 });

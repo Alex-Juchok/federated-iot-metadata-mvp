@@ -7,6 +7,8 @@ export type IotDataSnapshot = {
   sources: Array<Record<string, unknown>>;
   connected: boolean;
   lastSync: string;
+  apiStatus: string;
+  queryStatus: string;
 };
 
 const api = (import.meta.env.PUBLIC_API_URL as string | undefined) ?? 'http://localhost:3000';
@@ -18,6 +20,8 @@ class IotDataRuntime {
   private sources: Array<Record<string, unknown>> = [];
   private connected = false;
   private lastSync = 'never';
+  private apiStatus = 'Not reported';
+  private queryStatus = 'Not reported';
   private listeners = new Set<(snapshot: IotDataSnapshot) => void>();
   private started = false;
 
@@ -75,6 +79,8 @@ class IotDataRuntime {
       sources: this.sources,
       connected: this.connected,
       lastSync: this.lastSync,
+      apiStatus: this.apiStatus,
+      queryStatus: this.queryStatus,
     };
   }
 
@@ -83,6 +89,8 @@ class IotDataRuntime {
       const response = await fetch(`${api}/api/metadata/devices`);
       if (!response.ok) throw new Error(`REST devices failed: ${response.status}`);
       const devices = await response.json() as Device[];
+      this.apiStatus = 'online';
+      this.queryStatus = 'online';
       await db.devices.clear();
       await db.devices.bulkPut(devices);
       await db.meta.put({ key: 'lastSync', value: new Date().toISOString() });
@@ -91,6 +99,9 @@ class IotDataRuntime {
       window.dispatchEvent(new CustomEvent('devices-updated', { detail: devices }));
       this.notify();
     } catch {
+      this.apiStatus = 'offline';
+      this.queryStatus = 'Not reported';
+      this.notify();
       // Cached IndexedDB data remains available.
     }
   }
@@ -100,10 +111,13 @@ class IotDataRuntime {
       const response = await fetch(`${api}/api/events`);
       if (!response.ok) throw new Error(`REST events failed: ${response.status}`);
       const events = await response.json() as EventRecord[];
+      this.apiStatus = 'online';
       for (const event of events) await db.events.put(event);
       this.events = events;
       this.notify();
     } catch {
+      this.apiStatus = 'offline';
+      this.notify();
       // Cached IndexedDB data remains available.
     }
   }
@@ -113,14 +127,10 @@ class IotDataRuntime {
       const response = await fetch(`${api}/api/metadata/sources`);
       if (!response.ok) throw new Error(`REST sources failed: ${response.status}`);
       this.sources = await response.json() as Array<Record<string, unknown>>;
+      this.apiStatus = 'online';
       this.notify();
     } catch {
-      this.sources = [{
-        name: 'Sources unavailable',
-        type: '—',
-        status: 'offline',
-        entityCount: 0,
-      }];
+      this.apiStatus = 'offline';
       this.notify();
     }
   }

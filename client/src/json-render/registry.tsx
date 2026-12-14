@@ -1,6 +1,7 @@
 import type { FormEvent } from 'react';
-import { defineRegistry, useActions, useStateStore } from '@json-render/react';
+import { defineRegistry, useActions, useBoundProp, useStateStore } from '@json-render/react';
 import { iotCatalog } from './catalog';
+import { iotDataRuntime } from './dataRuntime';
 
 const api = (import.meta.env.PUBLIC_API_URL as string | undefined) ?? 'http://localhost:3000';
 
@@ -44,7 +45,9 @@ export const iotRegistry = defineRegistry(iotCatalog, {
     ),
     Text: ({ props }) => (
       <span className={props.variant === 'title' ? 'iot-title' : 'iot-text'}>
-        {props.value === null || props.value === undefined ? 'Unavailable' : String(props.value)}
+        {props.value === null || props.value === undefined
+          ? 'Unavailable'
+          : typeof props.value === 'object' ? JSON.stringify(props.value) : String(props.value)}
       </span>
     ),
     Value: ({ props }) => (
@@ -60,16 +63,185 @@ export const iotRegistry = defineRegistry(iotCatalog, {
       const isOnline = status === 'online';
       return (
         <span className="iot-status">
-          <span className={`dot ${isOnline ? 'ok' : 'bad'}`} />
+          <span className={`dot ${isOnline ? 'ok' : status === 'offline' ? 'bad' : 'unknown'}`} />
           {status}
         </span>
       );
     },
-    Button: ({ props, emit }) => (
-      <button type="button" onClick={() => emit('press')}>
-        {props.label}
-      </button>
+    Button: ({ props, emit }) => {
+      const { set } = useStateStore();
+      return (
+        <button
+          type={props.type === 'submit' ? 'submit' : 'button'}
+          className={props.variant}
+          onClick={event => {
+            const form = event.currentTarget.form;
+            if (props.type === 'submit' && form && !form.reportValidity()) {
+              const errorPath = form.dataset.errorPath;
+              if (errorPath) set(errorPath, 'Please correct the required or invalid fields.');
+              event.preventDefault();
+              return;
+            }
+            if (props.type === 'submit' && form?.dataset.errorPath) set(form.dataset.errorPath, '');
+            emit('press');
+          }}
+        >
+          {props.label}
+        </button>
+      );
+    },
+    TableHead: ({ children }) => <thead>{children}</thead>,
+    TableBody: ({ children }) => <tbody>{children}</tbody>,
+    TableRow: ({ props, children }) => <tr className={props.variant}>{children}</tr>,
+    TableCell: ({ props, children }) => props.header
+      ? <th className={props.variant}>{children}</th>
+      : <td className={props.variant}>{children}</td>,
+    Form: ({ props, children }) => (
+      <form
+        className={props.variant}
+        data-error-path={props.errorPath}
+        onSubmit={(event: FormEvent) => event.preventDefault()}
+      >
+        {children}
+      </form>
     ),
+    Field: ({ props, children }) => props.variant === 'group'
+      ? <fieldset className="iot-field-group"><legend>{props.label}</legend>{children}</fieldset>
+      : <label className="iot-field">{props.label}{children}</label>,
+    Input: ({ props, bindings }) => {
+      const [value, setValue] = useBoundProp<unknown>(props.value, bindings?.value);
+      return (
+        <input
+          type="text"
+          className={props.variant}
+          value={value === undefined || value === null ? '' : String(value)}
+          placeholder={props.placeholder}
+          required={props.required}
+          onChange={event => setValue(event.currentTarget.value)}
+        />
+      );
+    },
+    NumberInput: ({ props, bindings }) => {
+      const [value, setValue] = useBoundProp<unknown>(props.value, bindings?.value);
+      return (
+        <input
+          type="number"
+          className={props.variant}
+          value={value === undefined || value === null ? '' : String(value)}
+          placeholder={props.placeholder}
+          required={props.required}
+          min={props.min}
+          max={props.max}
+          step={props.step}
+          onChange={event => setValue(event.currentTarget.value === '' ? '' : Number(event.currentTarget.value))}
+        />
+      );
+    },
+    Select: ({ props, bindings }) => {
+      const [value, setValue] = useBoundProp<unknown>(props.value, bindings?.value);
+      const { get, set } = useStateStore();
+      const options = Array.isArray(props.options) ? props.options : [];
+      const optionValue = typeof props.optionsValue === 'string' ? props.optionsValue : 'value';
+      const optionLabel = typeof props.optionsLabel === 'string' ? props.optionsLabel : 'label';
+      const populate = props.populate && typeof props.populate === 'object'
+        ? props.populate as { fields?: Record<string, string>; originalPath?: string }
+        : undefined;
+      const derive = props.derive && typeof props.derive === 'object'
+        ? props.derive as {
+          sourcePath: string;
+          valueField: string;
+          matchFields: Record<string, string>;
+          outputField: string;
+          targetPath: string;
+          filterOptions?: boolean;
+        }
+        : undefined;
+      const availableOptions = derive?.filterOptions
+        ? options.filter(option => {
+          if (!option || typeof option !== 'object') return false;
+          const record = option as Record<string, unknown>;
+          const rows = get(derive.sourcePath);
+          if (!Array.isArray(rows)) return false;
+          return rows.some(row => {
+            if (!row || typeof row !== 'object') return false;
+            const source = row as Record<string, unknown>;
+            return String(source[derive.valueField]) === String(record[optionValue]) &&
+              Object.entries(derive.matchFields).every(([field, path]) =>
+                String(source[field]) === String(get(path) ?? ''),
+              );
+          });
+        })
+        : options;
+
+      function onChange(nextValue: string) {
+        setValue(nextValue);
+        const selected = options.find(option =>
+          option !== null &&
+          typeof option === 'object' &&
+          String((option as Record<string, unknown>)[optionValue]) === nextValue,
+        );
+        if (selected && typeof selected === 'object' && !Array.isArray(selected)) {
+          const item = selected as Record<string, unknown>;
+          for (const [field, path] of Object.entries(populate?.fields ?? {})) {
+            set(path, item[field] ?? '');
+          }
+          if (populate?.originalPath) set(populate.originalPath, item);
+        }
+        if (derive) {
+          const rows = get(derive.sourcePath);
+          if (!Array.isArray(rows)) return;
+          const match = rows.find(row => {
+            if (!row || typeof row !== 'object') return false;
+            const record = row as Record<string, unknown>;
+            return String(record[derive.valueField]) === nextValue &&
+              Object.entries(derive.matchFields).every(([field, path]) =>
+                String(record[field]) === String(get(path) ?? ''),
+              );
+          });
+          if (match && typeof match === 'object') {
+            set(derive.targetPath, (match as Record<string, unknown>)[derive.outputField]);
+          } else {
+            set(derive.targetPath, null);
+          }
+        }
+      }
+
+      return (
+        <select
+          className={props.variant}
+          value={value === undefined || value === null ? '' : String(value)}
+          required={props.required}
+          onChange={event => onChange(event.currentTarget.value)}
+        >
+          {props.placeholder && <option value="">{props.placeholder}</option>}
+          {availableOptions.map((option, index) => {
+            const record: Record<string, unknown> = option !== null && typeof option === 'object'
+              ? option as Record<string, unknown>
+              : { value: option, label: option };
+            const optionKey = record[optionValue] ?? index;
+            return (
+              <option key={String(optionKey)} value={String(record[optionValue] ?? '')}>
+                {String(record[optionLabel] ?? record[optionValue] ?? '')}
+              </option>
+            );
+          })}
+        </select>
+      );
+    },
+    Checkbox: ({ props, bindings }) => {
+      const [value, setValue] = useBoundProp<unknown>(props.value, bindings?.value);
+      return (
+        <label className="iot-checkbox">
+          <input
+            type="checkbox"
+            checked={Boolean(value)}
+            required={props.required}
+            onChange={event => setValue(event.currentTarget.checked)}
+          />
+          {props.label}
+        </label>
+      );
+    },
     DeviceCard: ({ props, children }) => (
       <article className="iot-device-card">
         <h3>{props.title === null || props.title === undefined ? 'Device' : String(props.title)}</h3>
@@ -103,7 +275,11 @@ export const iotRegistry = defineRegistry(iotCatalog, {
         </div>
       );
     },
-    Table: ({ props }) => {
+    Table: ({ props, children }) => {
+      if (!Array.isArray(props.columns) || !Array.isArray(props.rows)) {
+        return <table className={props.variant}>{children}</table>;
+      }
+      const columns = props.columns as Array<{ key: string; title: string; unit?: string }>;
       const rows = Array.isArray(props.rows)
         ? props.rows as Array<Record<string, unknown>>
         : [];
@@ -112,12 +288,12 @@ export const iotRegistry = defineRegistry(iotCatalog, {
           {props.stale && <span className="stale">offline · cached data</span>}
           <table>
             <thead>
-              <tr>{props.columns.map(column => <th key={column.key}>{column.title}</th>)}</tr>
+              <tr>{columns.map(column => <th key={column.key}>{column.title}</th>)}</tr>
             </thead>
             <tbody>
               {rows.map((row, index) => (
                 <tr key={String(row.id ?? index)}>
-                  {props.columns.map(column => (
+                  {columns.map(column => (
                     <td key={column.key}>
                       {String(row[column.key] ?? '—')}
                       {column.unit && row[column.key] !== undefined ? ` ${column.unit}` : ''}
@@ -275,10 +451,16 @@ export const iotRegistry = defineRegistry(iotCatalog, {
         body: JSON.stringify({
           temperature: params.temperature,
           status: params.status,
+          name: params.name,
+          type: params.type,
+          locationId: params.locationId,
         }),
       });
       if (!response.ok) throw new Error(`Save failed: ${response.status}`);
     },
+    refresh_sources: async () => iotDataRuntime.refreshSources(),
+    refresh_events: async () => iotDataRuntime.refreshEvents(),
+    cancel_device_edit: async () => undefined,
   },
 });
 
